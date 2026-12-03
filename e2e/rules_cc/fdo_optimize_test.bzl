@@ -5,7 +5,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest")
 # TODO(https://github.com/bazelbuild/bazel/issues/32369): Infer ctx.attr.context_sensitive from the test rule.
 # TODO(https://github.com/bazelbuild/bazel/issues/32086): Use a return annotation when Bazel exposes AnalysisTestResultInfo.
 def _fdo_optimize_test_impl(ctx):
-    # type: (ctx[object, struct[{"context_sensitive": bool}, ...]]) -> list[AnalysisTestResultInfo]
+    # type: (ctx[object, struct[{"context_sensitive": bool, "target_under_test": Target | list[Target]}, ...]]) -> list[AnalysisTestResultInfo]
     env = analysistest.begin(ctx)
     compiles = []
     backends = []
@@ -21,7 +21,10 @@ def _fdo_optimize_test_impl(ctx):
     if not backends:
         fail("Expected a ThinLTO backend compilation")
     for action in compiles + backends:
-        profile_args = [arg for arg in action.argv if arg.startswith("-fprofile-use=")]
+        argv = action.argv
+        if argv == None:
+            fail("%s action does not expose its arguments" % action.mnemonic)
+        profile_args = [arg for arg in argv if arg.startswith("-fprofile-use=")]
         expects_profile = action.mnemonic == "CppCompile" or ctx.attr.context_sensitive
         expected_count = 1 if expects_profile else 0
         if len(profile_args) != expected_count:

@@ -30,7 +30,7 @@ def _check_flags(action, flags, expected):
             ))
 
 def _coverage_instrumentation_test_impl(ctx):
-    # type: (ctx[object, struct[{"format": str, "instrumented": bool}, ...]]) -> list[AnalysisTestResultInfo]
+    # type: (ctx[object, struct[{"format": str, "instrumented": bool, "target_under_test": Target | list[Target]}, ...]]) -> list[AnalysisTestResultInfo]
     env = analysistest.begin(ctx)
     compiles = []
     links = []
