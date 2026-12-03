@@ -88,7 +88,7 @@ jobs:
           fi
           echo "root_bazel_version=$(<.bazelversion)" >> "$GITHUB_OUTPUT"
       - name: Check root workspace with released rulesets
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           audit-loads: true
           files: |
@@ -100,7 +100,7 @@ jobs:
             :(exclude)e2e/**
       - name: Check rules_cc example workspace
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           working-directory: e2e/rules_cc
           audit-loads: true
@@ -114,7 +114,7 @@ jobs:
           artifact-name: sty-rules-cc
       - name: Check cross_compilation example workspace
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           working-directory: e2e/cross_compilation
           advisory-only: true
@@ -124,7 +124,7 @@ jobs:
           artifact-name: sty-cross-compilation
       - name: Check rules_rs example workspace
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           working-directory: e2e/rules_rs
           advisory-only: true
@@ -134,7 +134,7 @@ jobs:
           artifact-name: sty-rules-rs
       - name: Check rules_rust example workspace
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           working-directory: e2e/rules_rust
           advisory-only: true
@@ -144,7 +144,7 @@ jobs:
           artifact-name: sty-rules-rust
       - name: Check toolchain_registration example workspace
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           working-directory: e2e/toolchain_registration
           advisory-only: true
@@ -154,7 +154,7 @@ jobs:
           artifact-name: sty-toolchain-registration
       - name: Check uefi example workspace
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           working-directory: e2e/uefi
           advisory-only: true
@@ -177,8 +177,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
         with:
-          repository: bazelbuild/rules_cc
-          ref: ac7c8bd8ec0af475ccf4dd65b2b58806f19ef696 # bazelbuild/rules_cc#940
+          repository: tamird/rules_cc
+          ref: 1e18b226e8d4d1cfc37cb007d3c1dd56baac08c3 # qualified fork candidate for bazelbuild/rules_cc#940
           path: .sty/rules_cc
           persist-credentials: false
       - name: Select proposed rulesets and require fully static types
@@ -190,7 +190,7 @@ jobs:
           done > .bazelrc.user
       - name: Check root sources with proposed ruleset contracts
         if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@14d05b98238e2c0bf7773c81bbeb209861a7145b
+        uses: tamird/sty@bb64d86f857c970d18b73b8255a40106fbf813ce
         with:
           audit-loads: true
           files: ${{ steps.files.outputs.root }}
