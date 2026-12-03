@@ -1,11 +1,12 @@
 """Internal component-linker bindings for concrete LLVM installations."""
 
-load("@bazel_skylib//rules/directory:providers.bzl", "create_directory_info")
+load("@bazel_skylib//rules/directory:providers.bzl", "DirectoryInfo", "create_directory_info")
 load("@rules_cc//cc/toolchains:tool.bzl", "cc_tool")
 load("@rules_cc//cc/toolchains:tool_map.bzl", "cc_tool_map")
 load("//platforms:common.bzl", "SUPPORTED_EXECS")
 
 def _component_ld_directory_impl(ctx):
+    # type: (...) -> list[DefaultInfo | DirectoryInfo]
     binary = ctx.file.src
     files = depset([binary])
     return [
@@ -22,9 +23,11 @@ _component_ld_directory = rule(
     implementation = _component_ld_directory_impl,
     attrs = {"src": attr.label(allow_single_file = True, mandatory = True)},
     cfg = config.none(),
+    provides = [DirectoryInfo],
 )
 
 def component_tools(name, *, exec_os, exec_cpu, clang, wasm_ld, base_tools, complete_only_tools):
+    # type: (str, str, str, str, str, dict[str, str], dict[str, str]) -> None
     # Like LLD, this executable must match the concrete compiler installation,
     # irrespective of which platform an independent toolchain lookup prefers.
     supported = (exec_os, exec_cpu) in SUPPORTED_EXECS

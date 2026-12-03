@@ -35,6 +35,7 @@ jobs:
               'kernel/extension/kernel_helpers.bzl' \
               'prebuilt/mtree.bzl' \
               'toolchain/llvm/llvm.bzl' \
+              'toolchain/llvm/component_tools.bzl' \
               'config/defs.bzl' \
               'extensions/gcc.bzl' \
               'rbe.bzl' \

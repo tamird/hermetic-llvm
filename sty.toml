@@ -5,14 +5,15 @@ strict-generic-narrowing = true
 [rules]
 strict = "error"
 
-# Skylib 1.9.0 and rules_cc 0.2.25 leave config_setting_group,
-# create_directory_info and cc_tool untyped. Drop the exceptions as releases
-# incorporate bazelbuild/bazel-skylib#641 and bazelbuild/rules_cc#940.
+# Skylib 1.9.0 and rules_cc 0.2.28 leave config_setting_group,
+# create_directory_info, cc_tool and cc_tool_map untyped. Drop the exceptions
+# as releases incorporate bazelbuild/bazel-skylib#641 and bazelbuild/rules_cc#940.
 [[overrides]]
 include = [
     "directory.bzl",
     "platforms/config/declare_config_settings.bzl",
     "toolchain/llvm/llvm.bzl",
+    "toolchain/llvm/component_tools.bzl",
 ]
 
 [overrides.rules]
