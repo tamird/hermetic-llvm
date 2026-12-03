@@ -484,6 +484,8 @@ def declare_llvm_targets(*, exec_os, exec_cpu, suffix = ""):
         src = "bin/llvm-profdata" + suffix,
     )
 
+    empty_labels = []  # type: list[str]
+
     cc_tool(
         name = "llvm-strip",
         src = "bin/llvm-strip" + suffix,
@@ -496,7 +498,7 @@ def declare_llvm_targets(*, exec_os, exec_cpu, suffix = ""):
             "@llvm//toolchain:runtimes_all": [
                 "@llvm//tools/internal:static-library-validator",
             ],
-            "//conditions:default": [],
+            "//conditions:default": empty_labels,
         }) + [
             "bin/c++filt" + suffix,
             "bin/llvm-nm" + suffix,
@@ -527,7 +529,7 @@ def declare_llvm_targets(*, exec_os, exec_cpu, suffix = ""):
             "@llvm//toolchain:runtimes_all": [
                 "@llvm//runtimes/cxxstdlib:default_headers",
             ],
-            "//conditions:default": [],
+            "//conditions:default": empty_labels,
         }) + [
             "@kernel_headers//:kernel_headers_directory",
             "@llvm//sanitizers:sanitizers_headers_include_search_directory",
@@ -550,7 +552,7 @@ def declare_llvm_targets(*, exec_os, exec_cpu, suffix = ""):
             "@llvm//toolchain:runtimes_all": [
                 "@llvm//runtimes/cxxstdlib:default_headers",
             ],
-            "//conditions:default": [],
+            "//conditions:default": empty_labels,
         }) + [
             "@mingw//:mingw_generated_headers_crt_directory",
             "@mingw//:mingw_w64_headers_include_directory",
@@ -567,7 +569,7 @@ def declare_llvm_targets(*, exec_os, exec_cpu, suffix = ""):
             "@llvm//toolchain:runtimes_all": [
                 "@llvm//runtimes/cxxstdlib:default_headers",
             ],
-            "//conditions:default": [],
+            "//conditions:default": empty_labels,
         }),
     )
 
@@ -583,7 +585,7 @@ def declare_llvm_targets(*, exec_os, exec_cpu, suffix = ""):
         srcs = [":builtin_resource_include_dir"] + select({
             "@llvm//toolchain:runtimes_all": ["@llvm//runtimes/wasi:wasi_headers_include_search_directory"],
             "@llvm//toolchain:runtimes_stage1_hosted": ["@llvm//runtimes/wasi:wasi_headers_include_search_directory"],
-            "//conditions:default": [],
+            "//conditions:default": empty_labels,
         }),
     )
 
