@@ -1,23 +1,25 @@
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@bazel_skylib//rules/directory:providers.bzl", "DirectoryInfo", "create_directory_info")
 
-def _files_directory_info(ctx):
+def _files_directory_info(label, path, srcs):
+    # type: (Label, str, Sequence[File]) -> DirectoryInfo
     # Header inclusion checking and module maps only need the path and the files. Skylib's
     # directory rule would retain a DirectoryInfo with a dict and four closures per subdirectory,
     # which adds up to megabytes for SDKs.
-    roots = set([f.root.path for f in ctx.files.srcs])
+    roots = set([f.root.path for f in srcs])
     if len(roots) > 1:
-        fail("{} mixes source and generated files".format(ctx.label))
+        fail("{} mixes source and generated files".format(label))
     root = list(roots)[0] if roots else ""
     return create_directory_info(
         entries = {},
-        human_readable = str(ctx.label),
-        path = paths.normalize(paths.join(root, ctx.label.workspace_root, ctx.label.package, ctx.attr.path)),
-        transitive_files = depset(ctx.files.srcs),
+        human_readable = str(label),
+        path = paths.normalize(paths.join(root, label.workspace_root, label.package, path)),
+        transitive_files = depset(srcs),
     )
 
 def _files_directory_impl(ctx):
-    directory_info = _files_directory_info(ctx)
+    # type: (...) -> list[DirectoryInfo | DefaultInfo]
+    directory_info = _files_directory_info(ctx.label, ctx.attr.path, ctx.files.srcs)
     return [
         directory_info,
         DefaultInfo(files = directory_info.transitive_files),
@@ -54,7 +56,7 @@ def headers_directory(name, path, visibility = None):
 def _headers_directory_impl(ctx):
     # type: (...) -> list[DirectoryInfo | DefaultInfo]
     return [
-        _files_directory_info(ctx),
+        _files_directory_info(ctx.label, ctx.attr.path, ctx.files.srcs),
         DefaultInfo(
             files = ctx.attr.source_directory[DefaultInfo].files,
         ),
