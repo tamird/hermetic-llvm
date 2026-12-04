@@ -32,7 +32,13 @@ _GLIBC_2_17_PLATFORM = select({
 
 def _external_include_paths_glibc_headers_test_impl(ctx):
     # type: (...) -> list[DefaultInfo]
-    for header in ctx.attr.glibc_start[CcInfo].compilation_context.direct_headers:
+    compilation_context = getattr(ctx.attr.glibc_start[CcInfo], "compilation_context", None)
+    headers = getattr(compilation_context, "direct_headers", None)
+    if type(headers) not in ("list", "tuple"):
+        fail("{} must provide a sequence of direct headers".format(ctx.attr.glibc_start.label))
+    for header in headers:
+        if type(header) != "File":
+            fail("{} contains a non-File header".format(ctx.attr.glibc_start.label))
         if header.owner.name == "bits/errno.h":
             fail("{} declares bits/errno.h in hdrs".format(ctx.attr.glibc_start.label))
 
