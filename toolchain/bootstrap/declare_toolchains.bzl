@@ -1,12 +1,13 @@
 load("@bazel_features//:features.bzl", "bazel_features")
 load("@bazel_skylib//rules/directory:subdirectory.bzl", "subdirectory")
-load("@llvm-project//:vars.bzl", "LLVM_VERSION_MAJOR")
+load("@llvm_version//:version.bzl", "LLVM_VERSION_MAJOR")
 load("@rules_cc//cc/toolchains:tool.bzl", "cc_tool")
 load("@rules_cc//cc/toolchains:tool_map.bzl", "cc_tool_map")
 load("//platforms:common.bzl", "MSVC_TARGET_BOOTSTRAP_SUPPORTED_EXECS", "SUPPORTED_TARGETS")
 load("//toolchain:cc_toolchain.bzl", "cc_toolchain")
 load("//toolchain:merged_resource_directory.bzl", "merged_resource_directory")
 load("//toolchain/args:resource_directory_args.bzl", "resource_directory_args")
+load("//toolchain/llvm:component_tools.bzl", "component_tools")
 load(":bootstrap_binary.bzl", "bootstrap_binary", "bootstrap_directory")
 
 def _validate_static_library_tool(prefix):
@@ -87,6 +88,18 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         "@rules_cc//cc/toolchains/actions:cpp_header_parsing": prefix + "/header-parser",
     } | _validate_static_library_tool(prefix)
 
+    component_tools(
+        name = prefix + "/wasi_component_tools_for_runtime",
+        exec_os = exec_os,
+        exec_cpu = exec_cpu,
+        clang = prefix + "/bin/clang++",
+        wasm_ld = prefix + "/bin/wasm-ld",
+        base_tools = BASE_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
+        },
+        complete_only_tools = COMPLETE_ONLY_TOOLS,
+    )
+
     cc_tool_map(
         name = prefix + "/default_tools",
         tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
@@ -95,14 +108,14 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
     )
 
     MSVC_CONSTRUCTION_TOOLS = {
-        "@rules_cc//cc/toolchains/actions:assemble": prefix + "/clang-cl",
+        "@rules_cc//cc/toolchains/actions:assemble": prefix + "/msvc-assembler",
         "@rules_cc//cc/toolchains/actions:c_compile": prefix + "/clang-cl",
         "@rules_cc//cc/toolchains/actions:cpp_compile": prefix + "/clang-cl",
         "@rules_cc//cc/toolchains/actions:linkstamp_compile": prefix + "/clang-cl",
         "@rules_cc//cc/toolchains/actions:lto_backend": prefix + "/clang-cl",
         "@rules_cc//cc/toolchains/actions:preprocess_assemble": prefix + "/clang-cl",
         "@rules_cc//cc/toolchains/actions:cpp_header_parsing": prefix + "/clang-cl",
-        "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
+        "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-lib",
         "@rules_cc//cc/toolchains/actions:cpp_link_executable": prefix + "/clang-cl",
         "@rules_cc//cc/toolchains/actions:cpp_link_dynamic_library": prefix + "/clang-cl",
         "@rules_cc//cc/toolchains/actions:cpp_link_nodeps_dynamic_library": prefix + "/clang-cl",
@@ -190,6 +203,22 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         },
     )
 
+    cc_tool_map(
+        name = prefix + "/tools_for_mingw",
+        tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
+            "@rules_cc//cc/toolchains/actions:generate_def_file": prefix + "/mingw-def-file-generator",
+        },
+    )
+
+    native.alias(
+        name = prefix + "/tools_for_mingw_for_runtime",
+        actual = select({
+            "@llvm//toolchain:runtimes_all": prefix + "/tools_for_mingw",
+            "//conditions:default": prefix + "/staged_default_tools",
+        }),
+    )
+
     native.alias(
         name = prefix + "/default_tools_for_runtime",
         actual = select({
@@ -267,8 +296,7 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         prefix,
         "clang-cl",
         bootstrap_binary_kwargs,
-        # Link actions don't carry the compile-only -no-canonical-prefixes.
-        # Copy so their InstalledDir still contains the declared lld-link.
+        # Copy so that InstalledDir contains the declared lld-link.
         symlink = False,
         data = [
             prefix + "/clang_resource_directory",
@@ -287,11 +315,49 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         allowlist_include_directories = resource_allowlist_directories,
     )
 
+    bootstrap_binary(
+        name = prefix + "/bin/msvc-assembler",
+        actual = "@llvm//tools/internal:msvc-assembler",
+        **bootstrap_binary_kwargs
+    )
+
+    # Assembles MASM (.asm) sources with llvm-ml and all others with clang-cl.
+    cc_tool(
+        name = prefix + "/msvc-assembler",
+        src = prefix + "/bin/msvc-assembler",
+        data = [
+            prefix + "/clang_resource_directory",
+            prefix + "/bin/clang-cl",
+            prefix + "/bin/llvm-ml",
+        ],
+        env = {
+            "LIB": "__hermetic_llvm_empty_lib__",
+            "LLVM_CLANG_CL": "{clang_cl}",
+            "LLVM_ML": "{llvm_ml}",
+        },
+        format = {
+            "clang_cl": prefix + "/bin/clang-cl",
+            "llvm_ml": prefix + "/bin/llvm-ml",
+        },
+        allowlist_include_directories = resource_allowlist_directories,
+    )
+
     cc_tool(
         name = prefix + "/def-file-generator",
         src = "@llvm//tools/def_file_generator",
         data = [prefix + "/bin/llvm-nm"],
         env = {"LLVM_NM": "{llvm_nm}"},
+        format = {"llvm_nm": prefix + "/bin/llvm-nm"},
+    )
+
+    cc_tool(
+        name = prefix + "/mingw-def-file-generator",
+        src = "@llvm//tools/def_file_generator",
+        data = [prefix + "/bin/llvm-nm"],
+        env = {
+            "DEF_FILE_GENERATOR_ABI": "gnu",
+            "LLVM_NM": "{llvm_nm}",
+        },
         format = {"llvm_nm": prefix + "/bin/llvm-nm"},
     )
 
@@ -337,6 +403,7 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
     for tool in [
         "llvm",
         "llvm-ifs",
+        "llvm-ml",
         "llvm-nm",
         "llvm-readtapi",
     ]:
@@ -471,6 +538,13 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         },
     )
 
+    _bootstrap_cc_tool(
+        prefix,
+        "llvm-lib",
+        bootstrap_binary_kwargs,
+        env = {"LIB": "__hermetic_llvm_empty_lib__"},
+    )
+
     for tool in [
         "llvm-ar",
         "llvm-libtool-darwin",
@@ -506,28 +580,41 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         ],
     )
 
-def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
-    """Declares the configured LLVM toolchains.
+def _default_execs(targets):
+    return [
+        (target_os, target_cpu)
+        # Any supported target that can run a compiler is a supported exec.
+        # If we can compile a compiler for that target, we can use that compiler
+        # to compile for any other target.
+        for (target_os, target_cpu) in targets
+        if target_os not in ["none", "wasi"]
+    ]
+
+def _cc_toolchain_name(stage_name, exec_os, exec_cpu):
+    return "%s_%s_%s_cc_toolchain" % (stage_name, exec_os, exec_cpu)
+
+_STAGE_SETTINGS = [
+    ("stage3", "@llvm//toolchain:bootstrap_stage3_lto_and_fdo_applied"),
+    ("stage2", "@llvm//toolchain:bootstrap_stage2_lto_and_fdo_instrumented"),
+    ("stage1", "@llvm//toolchain:bootstrap_stage1_from_source"),
+]
+
+def declare_cc_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
+    """Declares the LLVM bootstrap cc_toolchain implementations.
 
     Args:
         execs: List of (os, arch) tuples describing exec platforms.
-        targets: List of (os, arch) tuples describing target platforms.
+        targets: List of (os, arch) tuples used to derive default exec platforms.
     """
     if not execs:
-        execs = [
-            (arch, os)
-            # Any supported target that can run a compiler is a supported exec.
-            # If we can compile a compiler for that target, we can use that compiler
-            # to compile for any other target.
-            for (arch, os) in targets
-            if arch != "none"  # wasm is no good for us.
-        ]
+        execs = _default_execs(targets)
 
     for (exec_os, exec_cpu) in execs:
         exec_prefix = _exec_prefix(exec_os, exec_cpu)
         stage1_prefix = "stage1_" + exec_prefix
         stage2_prefix = "stage2_" + exec_prefix
         stage3_prefix = "stage3_" + exec_prefix
+        msvc_case_overlays = [] if exec_os == "windows" else ["@llvm//toolchain/args/windows/msvc:case_overlays"]
 
         _declare_exec_platform(exec_os, exec_cpu)
         declare_tool_map(
@@ -548,12 +635,12 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
             prefix = stage1_prefix,
         )
 
-        for stage_name, tool_prefix, target_setting in [
-            ("stage3", stage3_prefix, "@llvm//toolchain:bootstrap_stage3_lto_and_fdo_applied"),
-            ("stage2", stage2_prefix, "@llvm//toolchain:bootstrap_stage2_lto_and_fdo_instrumented"),
-            ("stage1", stage1_prefix, "@llvm//toolchain:bootstrap_stage1_from_source"),
+        for stage_name, tool_prefix in [
+            ("stage3", stage3_prefix),
+            ("stage2", stage2_prefix),
+            ("stage1", stage1_prefix),
         ]:
-            cc_toolchain_name = "%s_%s_%s_cc_toolchain" % (stage_name, exec_os, exec_cpu)
+            cc_toolchain_name = _cc_toolchain_name(stage_name, exec_os, exec_cpu)
             merged_resource_directory(
                 name = cc_toolchain_name + "_resource_directory",
                 parent = tool_prefix + "/clang_resource_directory",
@@ -570,6 +657,8 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
             # See https://github.com/bazelbuild/rules_cc/issues/299#issuecomment-2660340534
             cc_toolchain(
                 name = cc_toolchain_name,
+                supports_gnu_param_file_quoting = exec_os in ["linux", "macos"],
+                requires_compiler_param_files = exec_os == "windows",
                 extra_args = select({
                     "@platforms//os:uefi": [],
                     "//conditions:default": [cc_toolchain_name + "_resource_directory_args"],
@@ -577,17 +666,20 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
                     "@llvm//platforms/config:windows_x86_64_msvc": [
                         "@llvm//toolchain/args/windows/msvc:normalized_default_libs_for_runtime",
                         "@llvm//toolchain/args/windows/msvc:normalized_sdk_compile_args",
-                    ],
+                    ] + msvc_case_overlays,
                     "@llvm//platforms/config:windows_aarch64_msvc": [
                         "@llvm//toolchain/args/windows/msvc:normalized_default_libs_for_runtime",
                         "@llvm//toolchain/args/windows/msvc:normalized_sdk_compile_args",
-                    ],
+                    ] + msvc_case_overlays,
                     "//conditions:default": [],
                 }),
                 tool_map = select({
+                    "@llvm//platforms/config:wasi_components": ":%s/wasi_component_tools_for_runtime" % tool_prefix,
                     "@platforms//os:uefi": ":%s/uefi_tools" % tool_prefix,
                     "@llvm//platforms/config:windows_x86_64_msvc": ":%s/tools_for_msvc_for_runtime" % tool_prefix,
                     "@llvm//platforms/config:windows_aarch64_msvc": ":%s/tools_for_msvc_for_runtime" % tool_prefix,
+                    "@llvm//platforms/config:windows_x86_64_mingw_compatible": ":%s/tools_for_mingw_for_runtime" % tool_prefix,
+                    "@llvm//platforms/config:windows_aarch64_mingw_compatible": ":%s/tools_for_mingw_for_runtime" % tool_prefix,
                     "@llvm//toolchain:linux_complete": ":%s/tools_with_interface_libraries" % tool_prefix,
                     "@llvm//toolchain:macos_complete_with_libtool": ":%s/tools_with_dsym_and_libtool" % tool_prefix,
                     "@llvm//toolchain:macos_complete": ":%s/tools_with_dsym" % tool_prefix,
@@ -596,6 +688,18 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
                 }),
             )
 
+def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
+    """Declares toolchain() targets for the bootstrap cc_toolchains in this package.
+
+    Args:
+        execs: List of (os, arch) tuples describing exec platforms.
+        targets: List of (os, arch) tuples describing target platforms.
+    """
+    if not execs:
+        execs = _default_execs(targets)
+
+    for (exec_os, exec_cpu) in execs:
+        for stage_name, target_setting in _STAGE_SETTINGS:
             for (target_os, target_cpu) in targets:
                 target_settings = [target_setting]
                 if target_os == "windows":
@@ -612,7 +716,7 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
                         "@platforms//os:" + target_os,
                     ],
                     target_settings = target_settings,
-                    toolchain = cc_toolchain_name,
+                    toolchain = _cc_toolchain_name(stage_name, exec_os, exec_cpu),
                     toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
                     visibility = ["//visibility:public"],
                 )
@@ -632,7 +736,7 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
                             target_setting,
                             "@llvm//platforms/config:windows_{}_msvc".format(target_cpu),
                         ],
-                        toolchain = cc_toolchain_name,
+                        toolchain = _cc_toolchain_name(stage_name, exec_os, exec_cpu),
                         toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
                         visibility = ["//visibility:public"],
                     )

@@ -68,6 +68,7 @@ def _host_macos_sdk_repository_impl(rctx):
     if not sdk_usr_lib.exists:
         fail("Host macOS SDK is missing usr/lib: {}".format(sdk_path))
 
+    rctx.symlink(sdk_path.get_child("SDKSettings.json"), "sysroot/SDKSettings.json")
     rctx.symlink(sdk_path.get_child("System"), "sysroot/System")
     rctx.symlink(sdk_path.get_child("usr"), "sysroot/usr")
     rctx.file("sysroot/BUILD.bazel", rctx.read(rctx.attr._build_file))
@@ -99,7 +100,7 @@ _host_macos_sdk_repository = repository_rule(
 def _osx_extension_impl(mctx):
     frameworks = []
     libraries = []
-    experimental_include_all_sdk_libs = False
+    experimental_include_all_sdk_libs = mctx.getenv("BAZEL_MACOS_EXPERIMENTAL_INCLUDE_ALL_SDK_LIBS") == "1"
     sdk_source = _get_sdk_source(mctx)
 
     for module in mctx.modules:
@@ -110,7 +111,6 @@ def _osx_extension_impl(mctx):
         if len(module.tags.experimental_include_all_sdk_libs) > 0:
             experimental_include_all_sdk_libs = True
 
-    experimental_include_all_sdk_libs = mctx.getenv("BAZEL_MACOS_EXPERIMENTAL_INCLUDE_ALL_SDK_LIBS") == "1"
     frameworks_env = mctx.getenv("BAZEL_MACOS_FRAMEWORKS")
     if frameworks_env:
         frameworks = [f.strip() for f in frameworks_env.split(",") if f.strip()]
@@ -123,6 +123,9 @@ def _osx_extension_impl(mctx):
     # Users can extend the sysroot via `osx.frameworks` module extension tag.
 
     includes = [
+        # Clang reads the SDK version from this file and records it in the
+        # LC_BUILD_VERSION load command of linked binaries.
+        "SDKSettings.json",
         "usr/include/**",
         "usr/lib/libc++*",
     ]
@@ -148,6 +151,7 @@ def _osx_extension_impl(mctx):
     for framework in frameworks:
         includes.append("System/Library/Frameworks/%s.framework/**" % framework)
         includes.append("System/Library/PrivateFrameworks/%s.framework/**" % framework)
+        includes.append("System/Cryptexes/OS/System/Library/Frameworks/%s.framework/**" % framework)
 
     # The following directories are unused, deprecated, or private headers.
     # These components:

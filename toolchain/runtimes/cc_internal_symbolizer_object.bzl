@@ -4,10 +4,22 @@ load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 
 def _internal_symbolizer_libcxx_transition_impl(settings, attr):
+    # The symbolizer link uses --lto-emit-llvm to merge its inputs into one
+    # module before compiling a native object. With ThinLTO inputs, LLD's
+    # backend workers overwrite the same bitcode file, losing modules or
+    # corrupting the output. Disable the inherited feature so it cannot
+    # override the full-LTO -flto option in copts for these private runtimes.
+    features = [f for f in settings["//command_line_option:features"] if f not in ["thin_lto", "-thin_lto"]]
     return {
         "//command_line_option:copt": settings["//command_line_option:copt"] + attr.copts,
         "//command_line_option:cxxopt": settings["//command_line_option:cxxopt"] + attr.cxxopts,
+        "//command_line_option:features": features + ["-thin_lto"],
+        # copts make these LTO bitcode, which never produces a .dwo.
+        "//command_line_option:fission": [],
         "//command_line_option:platforms": str(attr.platform),
+        # The private runtimes run inside the sanitizer itself.
+        "//config:asan": False,
+        "//config:host_asan": False,
     }
 
 _internal_symbolizer_libcxx_transition = transition(
@@ -15,13 +27,29 @@ _internal_symbolizer_libcxx_transition = transition(
     inputs = [
         "//command_line_option:copt",
         "//command_line_option:cxxopt",
+        "//command_line_option:features",
         "//command_line_option:platforms",
     ],
     outputs = [
         "//command_line_option:copt",
         "//command_line_option:cxxopt",
+        "//command_line_option:features",
+        "//command_line_option:fission",
         "//command_line_option:platforms",
+        "//config:asan",
+        "//config:host_asan",
     ],
+)
+
+# The symbolizer builds the same under either runtime linkmode, so pin one value
+# and let the static and shared sanitizer runtimes share a single build of it.
+def _internal_symbolizer_linkmode_transition_impl(_settings, _attr):
+    return {"//runtimes:linkmode": "static"}
+
+_internal_symbolizer_linkmode_transition = transition(
+    implementation = _internal_symbolizer_linkmode_transition_impl,
+    inputs = [],
+    outputs = ["//runtimes:linkmode"],
 )
 
 def _link_files(targets):
@@ -142,6 +170,7 @@ cc_internal_symbolizer_object = rule(
         "symbolizer": attr.label(mandatory = True, providers = [CcInfo]),
         "target_triple": attr.string_list(mandatory = True),
     },
+    cfg = _internal_symbolizer_linkmode_transition,
     fragments = ["cpp"],
     toolchains = use_cc_toolchain(),
 )

@@ -104,7 +104,18 @@ def _llvm_fdo_profile_workload_impl(ctx):
 
     if ctx.attr.workload_kind == "hosted":
         compile_flags = _COMMON_COMPILE_FLAGS + _HOSTED_COMPILE_FLAGS
-        link_flags = _HOSTED_LINK_FLAGS
+        link_flags = list(_HOSTED_LINK_FLAGS)
+        if ctx.attr.target_platform.label == Label("//platforms:wasi_wasm32"):
+            compile_flags = [flag for flag in compile_flags if flag not in ("-pthread", "-DZSTD_MULTITHREAD")]
+            link_flags = [flag for flag in link_flags if flag != "-pthread"]
+            compile_flags += [
+                "-D_WASI_EMULATED_SIGNAL",
+                "-D_WASI_EMULATED_PROCESS_CLOCKS",
+            ]
+            link_flags += [
+                "-lwasi-emulated-signal",
+                "-lwasi-emulated-process-clocks",
+            ]
     else:
         compile_flags = _COMMON_COMPILE_FLAGS + _FREESTANDING_COMPILE_FLAGS
         link_flags = []
@@ -137,6 +148,9 @@ def _llvm_fdo_profile_workload_impl(ctx):
             user_compile_flags = compile_flags,
         )
 
+        # Path mapping only rewrites File arguments. The toolchain's command
+        # line and LLVM_PROFILE_FILE are strings that keep the configuration
+        # in their paths, so this action and the link don't support it.
         ctx.actions.run(
             executable = compile_executable,
             arguments = cc_common.get_memory_inefficient_command_line(
@@ -156,7 +170,6 @@ def _llvm_fdo_profile_workload_impl(ctx):
             ],
             mnemonic = "LLVMFDOProfileCompile",
             progress_message = "Generating LLVM FDO profile input with %{label}",
-            execution_requirements = {"supports-path-mapping": "1"},
             toolchain = CC_TOOLCHAIN_TYPE,
         )
 
@@ -202,7 +215,6 @@ def _llvm_fdo_profile_workload_impl(ctx):
         ],
         mnemonic = "LLVMFDOProfileLink",
         progress_message = "Linking LLVM FDO training binary with %{label}",
-        execution_requirements = {"supports-path-mapping": "1"},
         toolchain = CC_TOOLCHAIN_TYPE,
     )
     profraws.append(link_profraw)
