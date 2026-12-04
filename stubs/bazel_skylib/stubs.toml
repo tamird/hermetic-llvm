@@ -8,5 +8,6 @@ module = "bazel_skylib"
 versions = ["1.9.0"]
 
 [files]
+"lib/types.bzl" = "types.bzli"
 "lib/unittest.bzl" = "unittest.bzli"
 "rules/private/write_file_private.bzl" = "write_file_private.bzli"
