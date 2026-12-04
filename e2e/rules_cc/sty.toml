@@ -12,3 +12,12 @@ include = ["BUILD.bazel", "defs.bzl", "fdo_optimize_test.bzl", "thin_lto_feature
 
 [overrides.rules]
 non-static-type = "warn"
+
+[[stub-packages]]
+manifest = "@bazel_skylib_stubs//:stubs.toml"
+
+[[stub-packages]]
+manifest = "@llvm//stubs/bazel_skylib:stubs.toml"
+
+[[stub-packages]]
+manifest = "stubs/rules_cc/stubs.toml"

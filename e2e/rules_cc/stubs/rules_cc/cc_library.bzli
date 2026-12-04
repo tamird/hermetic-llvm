@@ -1,0 +1,3 @@
+load("@cc_compatibility_proxy//:proxy.bzl", _rule = "cc_library")
+
+def cc_library(**kwargs: Unpack[KeywordArgs[_rule]]) -> None: ...
