@@ -1,0 +1,17 @@
+"""Analysis test interfaces used by the coverage instrumentation test."""
+
+type _Env[C: ctx] = struct[{"ctx": C, "failures": list[str]}]
+type _AnalysisCtx = ctx[object, struct[{"target_under_test": Target | list[Target]}, ...]]
+
+def _begin_analysis_test[C: ctx](ctx: C) -> _Env[C]: ...
+def _target_actions(env: _Env[_AnalysisCtx]) -> list[Action]: ...
+def _end_analysis_test(env: _Env[ctx]) -> list[AnalysisTestResultInfo]: ...
+def _make_analysis_test(
+    impl: Callable[[ctx[Never, Never]], object],
+    expect_failure: bool = ...,
+    attrs: Top[dict[str, Intersection[Attribute[object], Unknown]]] = ...,
+    fragments: list[str] | tuple[str, ...] = ...,
+    config_settings: Top[dict[str, Unknown]] = ...,
+    extra_target_under_test_aspects: list[Aspect] = ...,
+    doc: str = ...,
+) -> rule: ...
