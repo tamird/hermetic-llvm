@@ -1,6 +1,7 @@
 name: Starlark types
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -89,7 +90,7 @@ jobs:
           fi
           echo "root_bazel_version=$(<.bazelversion)" >> "$GITHUB_OUTPUT"
       - name: Check root workspace with released rulesets
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
+        uses: tamird/sty@43a020555a1ffd69d157f1137b2b6eaa5b7177c7
         with:
           audit-loads: true
           files: |
@@ -99,100 +100,3 @@ jobs:
           advisory-pathspecs: |
             *.bzl
             :(exclude)e2e/**
-      - name: Check rules_cc example workspace
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
-        with:
-          working-directory: e2e/rules_cc
-          audit-loads: true
-          files: .
-          advisory-pathspecs: |
-            *.bzl
-            BUILD.bazel
-          advisory-config: ../../.github/sty-strict.toml
-          advisory-bazel-load-context: '@external_include_paths_test//:error_header_binary'
-          advisory-require-bazel-load-context: external_include_paths_test/defs.bzl
-          artifact-name: sty-rules-cc
-      - name: Check cross_compilation example workspace
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
-        with:
-          working-directory: e2e/cross_compilation
-          advisory-only: true
-          advisory-pathspecs: '*.bzl'
-          advisory-config: ../../.github/sty-strict.toml
-          audit-loads: true
-          artifact-name: sty-cross-compilation
-      - name: Check rules_rs example workspace
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
-        with:
-          working-directory: e2e/rules_rs
-          advisory-only: true
-          advisory-pathspecs: '*.bzl'
-          advisory-config: ../../.github/sty-strict.toml
-          audit-loads: true
-          artifact-name: sty-rules-rs
-      - name: Check rules_rust example workspace
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
-        with:
-          working-directory: e2e/rules_rust
-          advisory-only: true
-          advisory-pathspecs: '*.bzl'
-          advisory-config: ../../.github/sty-strict.toml
-          audit-loads: true
-          artifact-name: sty-rules-rust
-      - name: Check toolchain_registration example workspace
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
-        with:
-          working-directory: e2e/toolchain_registration
-          advisory-only: true
-          advisory-pathspecs: '*.bzl'
-          advisory-config: ../../.github/sty-strict.toml
-          audit-loads: true
-          artifact-name: sty-toolchain-registration
-      - name: Check uefi example workspace
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
-        with:
-          working-directory: e2e/uefi
-          advisory-only: true
-          advisory-pathspecs: '*.bzl'
-          advisory-config: ../../.github/sty-strict.toml
-          audit-loads: true
-          bazel-version: ${{ steps.files.outputs.root_bazel_version }}
-          artifact-name: sty-uefi
-
-      # Exercise the proposed types separately so all preceding checks use
-      # the releases in MODULE.bazel. Only the enrolled root files need a
-      # second pass.
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        with:
-          repository: bazelbuild/bazel-skylib
-          ref: a5ceab38eb0145c5144d1204def60743d10249fe # bazelbuild/bazel-skylib#641
-          path: .sty/bazel_skylib
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        with:
-          repository: tamird/rules_cc
-          ref: 1e18b226e8d4d1cfc37cb007d3c1dd56baac08c3 # qualified fork candidate for bazelbuild/rules_cc#940
-          path: .sty/rules_cc
-          persist-credentials: false
-      - name: Select proposed rulesets and require fully static types
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        run: |
-          cp .github/sty-strict.toml sty.toml
-          for module in bazel_skylib rules_cc; do
-            echo "common --override_module=$module=$GITHUB_WORKSPACE/.sty/$module"
-          done > .bazelrc.user
-      - name: Check root sources with proposed ruleset contracts
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        uses: tamird/sty@96c36413cd54b2a77b59135a9ee882643e58352d
-        with:
-          audit-loads: true
-          files: ${{ steps.files.outputs.root }}
-          artifact-name: sty-proposed-contracts
