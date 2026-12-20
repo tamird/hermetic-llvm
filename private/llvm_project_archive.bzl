@@ -104,8 +104,31 @@ def _extract_source_and_overlay(rctx, archive):
         overlay_prefix.count("/") + 1,
     )
 
+# Newer overlays split libc into subpackages and declare the libc headers that
+# libc++ needs themselves. Keep that libc package rather than replace it, and
+# add the target the runtime BUILD files use, with the include path that
+# libc++ expects ("shared/fp_bits.h" and so on).
+_LIBC_HEADERS_ALIAS = """
+cc_library(
+    name = "libc_headers",
+    includes = ["."],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//compiler-rt:sanitizers_interface_headers",
+        "//libc/shared:libcxx_headers",
+    ],
+)
+"""
+
 def _copy_files(rctx):
     files = dict(rctx.attr.overlay_files)
+    if rctx.path("libc/shared/BUILD.bazel").exists and "libc/BUILD.bazel" not in rctx.attr.files:
+        files.pop("libc/BUILD.bazel", None)
+        rctx.file(
+            "libc/BUILD.bazel",
+            rctx.read("libc/BUILD.bazel") + _LIBC_HEADERS_ALIAS,
+            executable = False,
+        )
     files.update(rctx.attr.files)
     for path, label in files.items():
         source = rctx.path(label)
