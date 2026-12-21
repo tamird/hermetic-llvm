@@ -2,7 +2,7 @@ load("//constraints/cxxstdlib:cxxstdlib_versions.bzl", "DEFAULT_CXXSTDLIB")
 load("//constraints/libc:libc_versions.bzl", "default_libc")
 load("//constraints/wasi:variants.bzl", "WASI_TARGET_TRIPLES")
 load("//constraints/windows/abi:abis.bzl", "WINDOWS_GENERIC_PLATFORM_ABI")
-load("//platforms:common.bzl", "ARCH_ALIASES", "LIBC_AWARE_TARGETS", "MUSL_ONLY_TARGETS", "SUPPORTED_TARGETS")
+load("//platforms:common.bzl", "ARCH_ALIASES", "LIBC_AWARE_TARGETS", "SUPPORTED_TARGETS")
 
 def declare_platforms():
     for (target_os, target_cpu) in SUPPORTED_TARGETS:
@@ -24,8 +24,7 @@ def declare_platforms():
             #
             # Users can still create their own platforms without a libc
             # constraint if they want to.
-            libc = "musl" if (target_os, target_cpu) in MUSL_ONLY_TARGETS else default_libc(target_os, target_cpu)
-            constraints.append("//constraints/libc:{}".format(libc))
+            constraints.append("//constraints/libc:{}".format(default_libc(target_os, target_cpu)))
 
         if target_os == "windows":
             # Repository-owned Windows platforms state their existing GNU ABI

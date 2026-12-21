@@ -1,8 +1,8 @@
 load("@bazel_skylib//lib:selects.bzl", "selects")
-load("//constraints/libc:libc_versions.bzl", "GLIBCS", "LIBCS")
+load("//constraints/libc:libc_versions.bzl", "GLIBCS", "LIBCS", "MUSL_ONLY_TARGETS")
 load("//constraints/wasi:variants.bzl", "WASI_TARGET_TRIPLES")
 load("//constraints/windows/abi:abis.bzl", "WINDOWS_ABIS", "WINDOWS_MINGW_COMPATIBLE_ABIS")
-load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS", "MUSL_ONLY_TARGETS", "SUPPORTED_TARGETS", "WINDOWS_TARGETS")
+load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS", "SUPPORTED_TARGETS", "WINDOWS_TARGETS")
 load("//toolchain:bootstrap_stages.bzl", "BOOTSTRAP_STAGES")
 
 def declare_config_settings():

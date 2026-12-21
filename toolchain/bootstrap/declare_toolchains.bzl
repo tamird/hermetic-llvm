@@ -7,7 +7,7 @@ load("//platforms:common.bzl", "MSVC_TARGET_BOOTSTRAP_SUPPORTED_EXECS", "PREBUIL
 load("//toolchain:cc_toolchain.bzl", "cc_toolchain")
 load("//toolchain:merged_resource_directory.bzl", "merged_resource_directory")
 load("//toolchain/args:resource_directory_args.bzl", "resource_directory_args")
-load("//toolchain/bootstrap:targets.bzl", "with_configured_backends")
+load("//toolchain/bootstrap:targets.bzl", "bootstrap_targets")
 load("//toolchain/llvm:component_tools.bzl", "component_tools")
 load(":bootstrap_binary.bzl", "bootstrap_binary", "bootstrap_directory")
 
@@ -707,16 +707,14 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
         execs: List of (os, arch) tuples describing exec platforms.
         targets: List of (os, arch) tuples describing target platforms.
     """
-    if not execs:
+    default_execs = not execs
+    if default_execs:
         execs = _default_execs(targets)
 
-    # Without a target's backend, the source-built compiler cannot serve it,
-    # so leave it to other registered toolchains.
-    targets = with_configured_backends(targets)
-
     for (exec_os, exec_cpu) in execs:
+        exec_targets = bootstrap_targets((exec_os, exec_cpu), targets, default_execs = default_execs)
         for stage_name, target_setting in _STAGE_SETTINGS:
-            for (target_os, target_cpu) in targets:
+            for (target_os, target_cpu) in exec_targets:
                 target_settings = [target_setting]
                 if target_os == "windows":
                     target_settings.append("@llvm//platforms/config:windows_{}_mingw_compatible".format(target_cpu))

@@ -1,4 +1,4 @@
-load("//constraints/libc:libc_versions.bzl", "LIBCS", "glibc_supported")
+load("//constraints/libc:libc_versions.bzl", "LIBCS", "MUSL_ONLY_TARGETS", "glibc_supported")
 
 ARCH_ALIASES = {
     "x86_64": ["amd64"],
@@ -57,11 +57,6 @@ LIBC_SUPPORTED_TARGETS = [
     ("linux", "riscv64"),
     ("linux", "s390x"),
     ("linux", "armv7"),
-]
-
-MUSL_ONLY_TARGETS = [
-    ("linux", "ppc"),
-    ("linux", "ppc64le"),
 ]
 
 # The published prebuilt compilers lack the PowerPC backend. Register no

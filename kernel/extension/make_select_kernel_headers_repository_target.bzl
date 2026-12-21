@@ -5,8 +5,8 @@ load(
     "LINUX_KERNEL_VERSION_MAP",
 )
 load("//constraints/kernel/linux:linux_kernel_versions.bzl", "LINUX_KERNEL_VERSIONS")
-load("//constraints/libc:libc_versions.bzl", "LIBCS")
-load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS", "MUSL_ONLY_TARGETS")
+load("//constraints/libc:libc_versions.bzl", "LIBCS", "MUSL_ONLY_TARGETS")
+load("//platforms:common.bzl", "LIBC_SUPPORTED_TARGETS")
 load(":kernel_helpers.bzl", "arch_to_kernel_arch")
 load(":libc_kernel_versions.bzl", "LIBC_KERNEL_VERSIONS")
 
